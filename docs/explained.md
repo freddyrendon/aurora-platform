@@ -86,3 +86,27 @@ the site keeps working.
 
 **Question:** Why run an S3 server instead of saving files inside the Aurora pod?
 *A pod's files vanish with it, and two copies would each have different ones.*
+
+## 5. A real address
+
+```
+helm repo add traefik https://traefik.github.io/charts
+kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.1/standard-install.yaml
+helm upgrade --install traefik traefik/traefik --version 43.3.1 -n traefik --create-namespace -f platform/traefik.yaml
+kubectl apply -f raw/40-route.yaml
+```
+
+The path of a request: browser, `localhost:8080`, port 30080 on the kind node,
+Traefik, the `aurora` Service, one ready pod.
+
+- **Gateway:** "there is a front door on this port". Owned by whoever runs the
+  platform.
+- **HTTPRoute:** "requests for this hostname go to this Service". Owned by the app.
+
+**Break it:** change the hostname in `raw/40-route.yaml` and apply it. The old
+address returns 404, which comes from Traefik, not Aurora. A 503 would mean the
+route matched but no pod was ready.
+
+**Question:** Why the Gateway API and not Ingress?
+*It is the newer standard. It splits platform and app responsibilities, and
+does without the vendor-specific annotations Ingress needed for most features.*

@@ -1,0 +1,33 @@
+# Settings for the Traefik Helm chart.
+providers:
+  kubernetesGateway:
+    enabled: true
+  kubernetesIngress:
+    enabled: false
+  kubernetesCRD:
+    enabled: false
+gateway:
+  name: web
+  listeners:
+    web:
+      port: 8000
+      protocol: HTTP
+      namespacePolicy: # let every namespace add its own routes
+        from: All
+service:
+  spec:
+    type: NodePort
+ports:
+  web:
+    nodePort: 30080 # kind.yaml connects this to localhost:8080
+  websecure:
+    expose: {default: false}
+metrics:
+  prometheus:
+    addRoutersLabels: true # so the dashboard can tell sites apart
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+resources:
+  requests: {cpu: 50m, memory: 64Mi}
+  limits: {memory: 256Mi}
