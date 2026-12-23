@@ -24,3 +24,21 @@ requests to it fail even though both pods are fine.
 
 **Question:** Why not send traffic straight to a pod?
 *Its address changes every time it is replaced. The Service's does not.*
+
+## 2. Postgres that keeps its data
+
+`raw/10-postgres.yaml`, with passwords made by `scripts/raw-secrets.sh`.
+
+- **StatefulSet:** like a Deployment, but the pod keeps its name (`postgres-0`)
+  and its own disk when it is replaced.
+- **PersistentVolumeClaim:** a request for a disk that outlives the pod.
+- **Secret:** a value kept out of the YAML. It is only base64, not encrypted, so
+  it must never be committed.
+
+**Break it:** `kubectl delete pod postgres-0`. The pod returns and the data is
+there. Then `kubectl delete statefulset postgres` and apply it again: still
+there, because deleting a StatefulSet does not delete its disk.
+
+**Question:** What happens if you change `postgres-password` in the Secret later?
+*Nothing good. The password is only used to create the database, so Aurora gets
+the new one while Postgres still expects the old one.*
