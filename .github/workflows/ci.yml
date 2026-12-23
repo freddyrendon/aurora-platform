@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call: # used by update-image.yml to test a new Aurora version
+    inputs:
+      aurora_sha:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  chart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: scripts/lint.sh
+
+  cluster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the upgrade test starts from what is on main
+      - uses: jdx/mise-action@v5
+      - run: kind create cluster --config kind.yaml --wait 90s
+      - run: scripts/traefik.sh
+      - name: Install main, upgrade to this version, check nothing was lost
+        env:
+          # On main itself, start from the commit before
+          BASE_REF: ${{ github.event_name == 'push' && 'HEAD^1' || 'origin/main' }}
+          AURORA_SHA: ${{ inputs.aurora_sha }}
+        run: scripts/ci-upgrade.sh ${AURORA_SHA:+"$AURORA_SHA"}
+      - name: What went wrong
+        if: failure()
+        run: |
+          kubectl get pods,jobs,httproutes -A
+          kubectl get events -A --sort-by=.lastTimestamp | tail -40
+          kubectl logs -n aurora --all-containers --prefix --tail=50 -l app.kubernetes.io/part-of=aurora
