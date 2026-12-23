@@ -73,7 +73,44 @@ resource "helm_release" "argo_cd" {
   values           = [file("${local.root}/platform/argo-cd.yaml")]
 }
 
-# The one app Terraform creates. It installs everything in argocd/apps/.
+locals {
+  repo    = "https://github.com/freddyrendon/aurora-platform.git"
+  cluster = "https://kubernetes.default.svc"
+  auto    = { automated = { prune = true, selfHeal = true } }
+
+  # Installs everything in argocd/apps/
+  root_app = {
+    namespace   = "argocd"
+    project     = "default"
+    source      = { repoURL = local.repo, targetRevision = var.revision, path = "argocd/apps" }
+    destination = { server = local.cluster, namespace = "argocd" }
+    syncPolicy  = local.auto
+  }
+
+  # Prometheus and Grafana from their chart, plus Aurora's dashboard and alert.
+  # Here and not in argocd/apps/, so that a setting can turn it off.
+  monitoring_app = {
+    namespace  = "argocd"
+    project    = "default"
+    finalizers = ["resources-finalizer.argocd.argoproj.io"]
+    sources = [
+      {
+        repoURL        = "https://prometheus-community.github.io/helm-charts"
+        chart          = "kube-prometheus-stack"
+        targetRevision = local.versions.monitoring
+        helm           = { releaseName = "monitoring", valueFiles = ["$settings/platform/monitoring.yaml"] }
+      },
+      { repoURL = local.repo, targetRevision = var.revision, path = "monitoring", ref = "settings" },
+    ]
+    destination = { server = local.cluster, namespace = "monitoring" }
+    syncPolicy = merge(local.auto, {
+      syncOptions = ["CreateNamespace=true", "ServerSideApply=true"] # its CRDs are too big for a normal apply
+      retry       = { limit = 5, backoff = { duration = "10s", factor = 2, maxDuration = "2m" } }
+    })
+  }
+}
+
+# The only apps Terraform creates. Argo CD takes it from there.
 resource "helm_release" "root_app" {
   depends_on = [helm_release.argo_cd, helm_release.traefik, helm_release.external_secrets]
   name       = "root"
@@ -81,19 +118,8 @@ resource "helm_release" "root_app" {
   repository = "https://argoproj.github.io/argo-helm"
   chart      = "argocd-apps"
   version    = local.versions.argocd_apps
-  values = [yamlencode({
-    applications = {
-      root = {
-        namespace = "argocd"
-        project   = "default"
-        source = {
-          repoURL        = "https://github.com/freddyrendon/aurora-platform.git"
-          targetRevision = var.revision
-          path           = "argocd/apps"
-        }
-        destination = { server = "https://kubernetes.default.svc", namespace = "argocd" }
-        syncPolicy  = { automated = { prune = true, selfHeal = true } }
-      }
-    }
-  })]
+  values = [
+    yamlencode({ applications = { root = local.root_app } }),
+    var.monitoring ? yamlencode({ applications = { monitoring = local.monitoring_app } }) : "",
+  ]
 }

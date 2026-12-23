@@ -25,6 +25,7 @@ ports:
 metrics:
   prometheus:
     addRoutersLabels: true # so the dashboard can tell sites apart
+    buckets: "0.025,0.05,0.1,0.25,0.5,1,2.5,5"
 global:
   checkNewVersion: false
   sendAnonymousUsage: false

@@ -3,3 +3,9 @@ variable "revision" {
   type        = string
   default     = "main"
 }
+
+variable "monitoring" {
+  description = "Install Prometheus and Grafana. Turn off to save about 700 MB of memory."
+  type        = bool
+  default     = true
+}

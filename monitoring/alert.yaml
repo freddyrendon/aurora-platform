@@ -1,0 +1,16 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: aurora
+spec:
+  groups:
+    - name: aurora
+      rules:
+        - alert: AuroraNotReady
+          # "or vector(0)" makes it fire when Aurora is missing entirely, too
+          expr: (sum(kube_deployment_status_replicas_available{namespace="aurora", deployment="aurora"}) or vector(0)) < 1
+          for: 1m
+          labels: {severity: critical}
+          annotations:
+            summary: No copy of Aurora is ready, so visitors get an error.
+            description: "Start with: kubectl -n aurora get pods, then /readyz to see whether the database or its tables are the reason."
