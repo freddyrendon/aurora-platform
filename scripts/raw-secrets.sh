@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Creates random passwords for the plain-YAML version. They exist only in the
-# cluster, never in Git. Step 4 replaces this with External Secrets.
+# Creates random passwords for the plain-YAML version and for CI. They exist only
+# in the cluster, never in Git. Elsewhere External Secrets does this.
 set -euo pipefail
 ns=${1:-aurora-raw}
 if kubectl -n "$ns" get secret aurora >/dev/null 2>&1; then
