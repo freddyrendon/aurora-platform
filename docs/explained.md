@@ -340,3 +340,12 @@ dashboard, for after the alert.*
 *`kubectl get pods` for its state. `ErrImagePull`: read the events. `CrashLoopBackOff`:
 `kubectl logs --previous`. `Pending`: `kubectl describe` says what it is waiting for.
 `Running` but `0/1`: the readiness check is failing, so ask it why.*
+
+## 18. Showing it
+
+The [README](../README.md) is for a stranger, the [demo script](demo.md) is for a
+recording, and `scripts/share.sh` gives Aurora a temporary public address.
+
+**Question:** What would you do differently with a real budget?
+*A managed database with backups first, because losing data is the one thing here that
+cannot be undone. Then HTTPS, network policies, and alerts that reach someone.*

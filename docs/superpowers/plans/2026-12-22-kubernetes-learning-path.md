@@ -1,5 +1,9 @@
 # Kubernetes Learning Path
 
+> **Changed on 2026-12-22:** Freddy asked Claude to finish everything, so Claude
+> wrote the files listed here as Freddy's. `docs/explained.md` covers each piece, with
+> ways to break it, so it can still be learned afterwards.
+
 **Spec:** `docs/superpowers/specs/2026-12-22-aurora-platform-design.md`, steps 2 to 7.
 
 Freddy writes these files. Claude explains, reviews and gives hints, and writes
