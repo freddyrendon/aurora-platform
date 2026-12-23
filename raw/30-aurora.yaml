@@ -1,0 +1,128 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: aurora
+spec:
+  selector: {app: aurora}
+  ports:
+    - port: 80
+      targetPort: 5001
+---
+# Prepares the database, one step after another. Aurora stays "not ready" until
+# this is done. Both commands are safe to repeat.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: aurora-release
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels: {app: aurora-release}
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: &pod
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:17.11-alpine
+          command: [sh, -c, "until pg_isready -h postgres -U aurora; do sleep 2; done"]
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+        - name: migrate
+          image: &image ghcr.io/team-8-hackathon/aurora-app:15f7ce8700c38402b9d6ef19eaabfa5b31631d75
+          command: [flask, release, migrate]
+          env: &env
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: aurora, key: postgres-password}
+            - name: DATABASE_URL # $(...) is filled in by Kubernetes
+              value: postgresql://aurora:$(POSTGRES_PASSWORD)@postgres:5432/aurora
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef: {name: aurora, key: secret-key}
+            - {name: ADMIN_USERNAME, value: owner}
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: aurora, key: admin-password}
+          securityContext: *locked
+          volumeMounts: &tmp
+            - {name: tmp, mountPath: /tmp}
+      containers:
+        - name: seed
+          image: *image
+          command: [flask, release, seed]
+          env: *env
+          securityContext: *locked
+          volumeMounts: *tmp
+      volumes:
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aurora
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1} # start new before stopping old
+  selector:
+    matchLabels: {app: aurora}
+  template:
+    metadata:
+      labels: {app: aurora}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: aurora
+          image: ghcr.io/team-8-hackathon/aurora-app:15f7ce8700c38402b9d6ef19eaabfa5b31631d75
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: aurora, key: postgres-password}
+            - name: DATABASE_URL
+              value: postgresql://aurora:$(POSTGRES_PASSWORD)@postgres:5432/aurora
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef: {name: aurora, key: secret-key}
+          ports:
+            - {name: http, containerPort: 5001}
+          startupProbe: # up to 60 s to start before liveness takes over
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe: # fails: restart this copy
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          readinessProbe: # fails: stop sending it visitors
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5 # Aurora itself gives up after 4
+          lifecycle:
+            preStop: # keep serving while the Service stops sending traffic here
+              sleep: {seconds: 5}
+          resources:
+            requests: {cpu: 50m, memory: 192Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp} # large uploads are buffered here
+      volumes:
+        - {name: tmp, emptyDir: {}}
