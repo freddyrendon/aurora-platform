@@ -46,10 +46,10 @@ say "Everything is healthy. Alert: $(alert || true)(none)"
 say "BREAK: stop the database"
 k scale statefulset postgres --replicas=0 >/dev/null
 wait_until 60 "both copies are not ready" none_ready
-say "the site answers $(site /), /healthz inside a pod still works, so nothing is restarted"
 show kubectl -n aurora get pods
 show kubectl -n aurora logs deploy/aurora --tail=3
 wait_until 180 "the alert is firing" alert_is firing
+say "visitors get $(site /), and no copy was restarted, because /healthz does not need the database"
 show kubectl -n aurora get pods
 say "FIX: start the database"
 k scale statefulset postgres --replicas=1 >/dev/null

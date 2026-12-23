@@ -330,3 +330,13 @@ default, and testing it on GitHub's larger machines.
 **Question:** What would you alert on for a real site?
 *What users feel: errors, slowness, being down. Causes like CPU belong on the
 dashboard, for after the alert.*
+
+## 17. Breaking it on purpose
+
+`scripts/drill.sh` causes three failures and times them.
+[The write-ups](incidents/README.md) say what each looked like and how to find it.
+
+**Question:** A pod is not working. Where do you start?
+*`kubectl get pods` for its state. `ErrImagePull`: read the events. `CrashLoopBackOff`:
+`kubectl logs --previous`. `Pending`: `kubectl describe` says what it is waiting for.
+`Running` but `0/1`: the readiness check is failing, so ask it why.*
