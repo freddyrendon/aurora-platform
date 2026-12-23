@@ -1,0 +1,45 @@
+# A full copy of Aurora for every open PR in the team's repo labelled `preview`.
+# Closing the PR or removing the label deletes that copy and all its data.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: previews
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: [missingkey=error]
+  generators:
+    - pullRequest:
+        github:
+          owner: team-8-hackathon
+          repo: Aurora-App
+          labels: [preview]
+        # The repo is public, so no token is needed. GitHub allows 60 of these
+        # requests an hour without one, and this uses about 30.
+        requeueAfterSeconds: 120
+  template:
+    metadata:
+      name: aurora-pr-{{.number}}
+      # Delete what the app created when the app itself is deleted
+      finalizers: [resources-finalizer.argocd.argoproj.io]
+    spec:
+      project: aurora
+      source:
+        repoURL: https://github.com/freddyrendon/aurora-platform.git
+        targetRevision: main
+        path: chart
+        helm:
+          valueFiles: [values/preview.yaml]
+          valuesObject:
+            hostname: pr-{{.number}}.aurora.localhost
+            image:
+              tag: "{{.head_sha}}"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: aurora-pr-{{.number}}
+      syncPolicy:
+        automated: {prune: true, selfHeal: true}
+        syncOptions: [ServerSideApply=true]
+        retry:
+          limit: 5
+          backoff: {duration: 10s, factor: 2, maxDuration: 2m}

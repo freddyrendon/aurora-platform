@@ -1,0 +1,9 @@
+{{- if .Values.manageNamespace }}
+# Part of the release, so deleting a preview deletes its namespace, and with it
+# the database and uploaded images. Production must never turn this on.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Release.Namespace }}
+  labels: {{- include "aurora.labels" (dict "root" $ "name" "namespace") | nindent 4 }}
+{{- end }}

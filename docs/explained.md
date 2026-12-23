@@ -273,3 +273,39 @@ only then writes its SHA into `chart/values/production.yaml`. Argo CD deploys it
 **Question:** What stops a bad version reaching production?
 *Aurora's own tests, then an install and upgrade here, then the readiness check.
 If all three miss it, a one-line revert.*
+
+## 14. A private copy of the site for every PR
+
+`argocd/apps/previews.yaml` is an ApplicationSet: a template plus a list. The
+list is "open Aurora PRs with the `preview` label", checked every two minutes.
+PR 56 becomes `http://pr-56.aurora.localhost:8080`, with its own database,
+storage and passwords.
+
+- The label does two jobs: Aurora's CI publishes an image for that commit, and
+  Argo CD deploys it.
+- PRs from forks never get an image, so a stranger's code cannot run here.
+- Keep to two at once. Each uses about 300 MB.
+
+**Break it:** push another commit to the PR. The preview moves to the new image,
+and the database keeps its data.
+
+**Question:** How do previews stay out of production's way?
+*Separate namespaces and passwords, and memory limits. They still share one
+machine, and nothing here blocks network traffic between namespaces. A
+NetworkPolicy would be the next step.*
+
+## 15. Nothing left behind
+
+Closing the PR deletes the app. Its finalizer deletes everything the app created,
+including the namespace, and that takes the database volume with it.
+
+- Without the finalizer, the app would vanish and its pods would keep running.
+- The volume of a StatefulSet is normally kept on purpose. Deleting the
+  namespace is what removes it.
+- Production does not manage its namespace, so this cannot happen there.
+
+**Break it:** remove the `preview` label and watch with
+`kubectl get ns,pv -w`.
+
+**Question:** Why is it dangerous to turn on `manageNamespace` in production?
+*Deleting the app, even by mistake, would delete the database.*
