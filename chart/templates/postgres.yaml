@@ -1,0 +1,59 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels: {{- include "aurora.labels" (dict "root" $ "name" "postgres") | nindent 4 }}
+spec:
+  clusterIP: None # headless: the name points straight at the one pod
+  selector: {{- include "aurora.selector" (dict "root" $ "name" "postgres") | nindent 4 }}
+  ports:
+    - {name: postgres, port: 5432}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels: {{- include "aurora.labels" (dict "root" $ "name" "postgres") | nindent 4 }}
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: {{- include "aurora.selector" (dict "root" $ "name" "postgres") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "aurora.labels" (dict "root" $ "name" "postgres") | nindent 8 }}
+    spec:
+      {{- include "aurora.podDefaults" 70 | nindent 6 }} # the postgres user in the alpine image
+      containers:
+        - name: postgres
+          image: {{ .Values.postgres.image }}
+          env:
+            - {name: POSTGRES_USER, value: aurora}
+            - {name: POSTGRES_DB, value: aurora}
+            {{- include "aurora.fromSecret" (list . "POSTGRES_PASSWORD" "postgres-password") | nindent 12 }}
+            # A subfolder, because Postgres refuses a folder that is not empty
+            # and some disks come with a lost+found folder
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          ports:
+            - {name: postgres, containerPort: 5432}
+          readinessProbe:
+            exec:
+              # -h, because during first setup it only listens on a local socket
+              command: [pg_isready, -h, 127.0.0.1, -U, aurora]
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources: {{- toYaml .Values.postgres.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+  volumeClaimTemplates:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: {{ .Values.postgres.storage }}}
