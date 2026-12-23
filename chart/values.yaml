@@ -14,6 +14,9 @@ secretName: aurora
 # makes its own, because External Secrets is not installed there.
 generateSecrets: true
 
+# Create and delete the namespace with the release. Only for previews.
+manageNamespace: false
+
 gateway:
   name: web
   namespace: traefik
