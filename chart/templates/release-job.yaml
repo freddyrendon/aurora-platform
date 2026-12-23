@@ -1,0 +1,52 @@
+{{- /*
+Prepares the database, one step after another. Aurora stays "not ready" until
+this is done. Both commands are safe to repeat.
+
+A Job cannot be changed once it exists, so its name includes a hash of its own
+contents. A new Aurora version or setting means a new Job, and Helm removes the
+old one. If nothing changed, the name is the same and it does not run again.
+*/ -}}
+{{- define "aurora.releaseJobSpec" -}}
+backoffLimit: 6
+template:
+  metadata:
+    labels: {{- include "aurora.labels" (dict "root" $ "name" "release") | nindent 6 }}
+  spec:
+    restartPolicy: OnFailure
+    {{- include "aurora.podDefaults" 10001 | nindent 4 }}
+    initContainers:
+      - name: wait-for-postgres
+        image: {{ .Values.postgres.image }}
+        command: [sh, -c, "until pg_isready -h postgres -U aurora; do sleep 2; done"]
+        resources: {{- toYaml .Values.resources | nindent 10 }}
+        securityContext: {{- include "aurora.lockedDown" . | nindent 10 }}
+      - name: migrate
+        image: {{ include "aurora.image" . }}
+        command: [flask, release, migrate]
+        env: {{- include "aurora.env" . | nindent 10 }}
+        resources: {{- toYaml .Values.resources | nindent 10 }}
+        securityContext: {{- include "aurora.lockedDown" . | nindent 10 }}
+        volumeMounts:
+          - {name: tmp, mountPath: /tmp}
+    containers:
+      - name: seed
+        image: {{ include "aurora.image" . }}
+        command: [flask, release, seed]
+        env:
+          {{- include "aurora.env" . | nindent 10 }}
+          - {name: ADMIN_USERNAME, value: {{ .Values.adminUsername | quote }}}
+          {{- include "aurora.fromSecret" (list . "ADMIN_PASSWORD" "admin-password") | nindent 10 }}
+        resources: {{- toYaml .Values.resources | nindent 10 }}
+        securityContext: {{- include "aurora.lockedDown" . | nindent 10 }}
+        volumeMounts:
+          - {name: tmp, mountPath: /tmp}
+    volumes:
+      - {name: tmp, emptyDir: {}}
+{{- end -}}
+{{- $spec := include "aurora.releaseJobSpec" . -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: release-{{ .Values.image.tag | trunc 7 }}-{{ $spec | sha256sum | trunc 8 }}
+  labels: {{- include "aurora.labels" (dict "root" $ "name" "release") | nindent 4 }}
+spec: {{- $spec | nindent 2 }}

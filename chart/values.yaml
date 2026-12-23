@@ -1,0 +1,35 @@
+# Defaults. Each environment changes only what differs, in chart/values/.
+image:
+  repository: ghcr.io/team-8-hackathon/aurora-app
+  tag: "" # required: a full Aurora commit SHA
+
+replicas: 1
+hostname: "" # required, for example aurora.localhost
+adminUsername: owner
+
+# The namespace needs a Secret with this name holding postgres-password,
+# secret-key, admin-password, s3-key and s3-secret
+secretName: aurora
+
+gateway:
+  name: web
+  namespace: traefik
+
+resources:
+  requests: {cpu: 50m, memory: 192Mi}
+  limits: {memory: 512Mi}
+
+postgres:
+  image: postgres:17.11-alpine
+  storage: 1Gi
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 384Mi}
+
+storage:
+  image: versity/versitygw:v1.12.0
+  bucket: aurora-media
+  storage: 1Gi
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {memory: 256Mi}

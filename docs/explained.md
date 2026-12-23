@@ -110,3 +110,24 @@ route matched but no pod was ready.
 **Question:** Why the Gateway API and not Ingress?
 *It is the newer standard. It splits platform and app responsibilities, and
 does without the vendor-specific annotations Ingress needed for most features.*
+
+## 6. From plain YAML to a Helm chart
+
+`chart/` holds the same objects as `raw/`, with the parts that differ between
+environments pulled out into values. `raw/` stays as the version to learn from.
+
+- **Template:** YAML with blanks. **Values:** what fills them in. **Release:** one
+  install of the chart, with a history.
+- **`_helpers.tpl`:** pieces used in several places, so the image name or the
+  security settings are written once.
+- **The release Job's name includes a hash of its contents.** Kubernetes does not
+  allow changing a Job, so a new version needs a new name. Same contents, same
+  name, and it does not run again.
+
+**Break it:** `helm template aurora chart` with no values. It stops with
+`image.tag is required` instead of deploying something half empty.
+
+**Question:** Why is the migration a normal Job and not a Helm hook?
+*Before-install hooks run before the rest of the chart exists, so there would be
+no database to migrate. After-install hooks can wait for Aurora to be ready,
+and Aurora is not ready until it is migrated.*
