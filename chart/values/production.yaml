@@ -2,7 +2,7 @@
 image:
   # update-image.yml changes the tag when a new Aurora passes. To roll back, put an
   # older tag here and set hold to true, or the next run brings the new one back.
-  hold: false
-  tag: 15f7ce8700c38402b9d6ef19eaabfa5b31631d75
+  hold: true
+  tag: 688f6e4fbb7287383179d1775926f29bccdac8cf
 replicas: 2
 hostname: aurora.localhost
