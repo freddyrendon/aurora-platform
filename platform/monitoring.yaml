@@ -1,0 +1,31 @@
+# Settings for the kube-prometheus-stack Helm chart, cut down to fit on a laptop.
+alertmanager: {enabled: false} # it sends alerts to people, and there is nobody to send them to
+nodeExporter: {enabled: false}
+defaultRules: {create: false} # about 100 alerts for real clusters
+kubeEtcd: {enabled: false}
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeProxy: {enabled: false}
+coreDns: {enabled: false}
+kubeApiServer: {enabled: false}
+prometheusOperator:
+  admissionWebhooks: {enabled: false}
+  tls: {enabled: false}
+  resources: {requests: {cpu: 20m, memory: 48Mi}, limits: {memory: 192Mi}}
+prometheus:
+  prometheusSpec:
+    retention: 6h
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    # Use every rule and monitor, not only those this chart created
+    ruleSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    resources: {requests: {cpu: 50m, memory: 256Mi}, limits: {memory: 768Mi}}
+kube-state-metrics:
+  resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 128Mi}}
+grafana:
+  defaultDashboardsEnabled: false
+  admin: {existingSecret: grafana-admin} # made in monitoring/grafana-password.yaml
+  grafana.ini:
+    analytics: {reporting_enabled: false, check_for_updates: false}
+  resources: {requests: {cpu: 20m, memory: 128Mi}, limits: {memory: 384Mi}}

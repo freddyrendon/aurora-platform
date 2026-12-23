@@ -1,0 +1,12 @@
+# What is specific to Aurora: one dashboard, one alert, and where to find Traefik's numbers.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources: [alert.yaml, traefik.yaml, grafana-password.yaml]
+configMapGenerator:
+  - name: aurora-dashboard
+    files: [aurora.json=dashboard.json]
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    grafana_dashboard: "1" # Grafana loads every ConfigMap with this label

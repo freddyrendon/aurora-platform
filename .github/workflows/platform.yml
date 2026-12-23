@@ -1,0 +1,58 @@
+# Builds the whole platform the way scripts/up.sh does on a Mac, with monitoring,
+# then breaks it in three ways. GitHub's machines have 16 GB of memory.
+name: Full platform
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [terraform/**, platform/**, argocd/**, monitoring/**, scripts/**, .github/workflows/platform.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  platform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: scripts/up.sh -var monitoring=true -var memory_mb=10000 -var "revision=$REVISION"
+        env:
+          # Argo CD reads from GitHub, so it needs a commit that exists there
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: scripts/wait-synced.sh 420 root aurora monitoring
+      - run: scripts/check.sh http://aurora.localhost:8080 aurora
+      - name: Nothing left to change
+        run: terraform -chdir=terraform plan -input=false -detailed-exitcode -var monitoring=true -var memory_mb=10000 -var "revision=$REVISION"
+        env:
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Steady visitors, so the dashboard has something to show
+        run: |
+          nohup bash -c 'while true; do
+            curl -s -m 5 -o /dev/null http://aurora.localhost:8080/api/splash/
+            curl -s -m 5 -o /dev/null http://aurora.localhost:8080/api/blogs/
+            sleep 0.2
+          done' >/dev/null 2>&1 &
+          sleep 45
+      - run: scripts/drill.sh results
+      - name: Picture of the dashboard
+        run: |
+          kubectl -n monitoring port-forward svc/monitoring-grafana 8082:80 >/dev/null &
+          cd results
+          npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1.66.1 >/dev/null
+          npx playwright install --with-deps --only-shell chromium >/dev/null
+          PASSWORD=$(kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d) \
+            node ../scripts/dashboard-picture.cjs
+          rm -rf node_modules package*.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: drill-results
+          path: results
+      - name: What went wrong
+        if: failure()
+        run: |
+          kubectl get pods,jobs -A
+          kubectl -n argocd get app -o wide
+          kubectl get events -A --sort-by=.lastTimestamp | tail -40

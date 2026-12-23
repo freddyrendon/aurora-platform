@@ -1,0 +1,11 @@
+# Tells Prometheus to collect Traefik's request counts and times.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: traefik
+spec:
+  namespaceSelector: {matchNames: [traefik]}
+  selector:
+    matchLabels: {app.kubernetes.io/name: traefik}
+  podMetricsEndpoints:
+    - {port: metrics, interval: 15s}
