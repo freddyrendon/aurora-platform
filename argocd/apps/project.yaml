@@ -1,0 +1,13 @@
+# What the Aurora apps are allowed to do: only this repo, only these namespaces.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: aurora
+  namespace: argocd
+spec:
+  sourceRepos: [https://github.com/freddyrendon/aurora-platform.git]
+  destinations:
+    - {server: https://kubernetes.default.svc, namespace: aurora}
+    - {server: https://kubernetes.default.svc, namespace: "aurora-pr-*"}
+  clusterResourceWhitelist:
+    - {group: "", kind: Namespace}
