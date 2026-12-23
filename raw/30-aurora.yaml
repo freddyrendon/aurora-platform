@@ -98,6 +98,14 @@ spec:
             - name: SECRET_KEY
               valueFrom:
                 secretKeyRef: {name: aurora, key: secret-key}
+            - {name: S3_ENDPOINT_URL, value: "http://storage:7070"}
+            - {name: S3_BUCKET, value: aurora-media}
+            - name: S3_KEY
+              valueFrom:
+                secretKeyRef: {name: aurora, key: s3-key}
+            - name: S3_SECRET
+              valueFrom:
+                secretKeyRef: {name: aurora, key: s3-secret}
           ports:
             - {name: http, containerPort: 5001}
           startupProbe: # up to 60 s to start before liveness takes over
