@@ -31,6 +31,15 @@ resource "kind_cluster" "aurora" {
   }
 }
 
+# Docker shares its memory with every other project on this Mac
+resource "terraform_data" "memory_cap" {
+  triggers_replace = [var.memory_mb, kind_cluster.aurora.client_certificate]
+
+  provisioner "local-exec" {
+    command = "${local.root}/scripts/memory.sh ${var.memory_mb}"
+  }
+}
+
 # There is no Helm chart for these, so this runs kubectl. It runs again only if
 # the version or the cluster changes.
 resource "terraform_data" "gateway_api" {

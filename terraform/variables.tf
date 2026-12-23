@@ -5,7 +5,13 @@ variable "revision" {
 }
 
 variable "monitoring" {
-  description = "Install Prometheus and Grafana. Turn off to save about 700 MB of memory."
+  description = "Install Prometheus and Grafana. They need about 700 MB, so leave this off while other projects are running."
   type        = bool
-  default     = true
+  default     = false
+}
+
+variable "memory_mb" {
+  description = "The most memory the cluster may use. If it needs more, only the cluster suffers."
+  type        = number
+  default     = 3500
 }
