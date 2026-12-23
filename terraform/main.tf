@@ -72,3 +72,28 @@ resource "helm_release" "argo_cd" {
   version          = local.versions.argo_cd
   values           = [file("${local.root}/platform/argo-cd.yaml")]
 }
+
+# The one app Terraform creates. It installs everything in argocd/apps/.
+resource "helm_release" "root_app" {
+  depends_on = [helm_release.argo_cd, helm_release.traefik, helm_release.external_secrets]
+  name       = "root"
+  namespace  = "argocd"
+  repository = "https://argoproj.github.io/argo-helm"
+  chart      = "argocd-apps"
+  version    = local.versions.argocd_apps
+  values = [yamlencode({
+    applications = {
+      root = {
+        namespace = "argocd"
+        project   = "default"
+        source = {
+          repoURL        = "https://github.com/freddyrendon/aurora-platform.git"
+          targetRevision = var.revision
+          path           = "argocd/apps"
+        }
+        destination = { server = "https://kubernetes.default.svc", namespace = "argocd" }
+        syncPolicy  = { automated = { prune = true, selfHeal = true } }
+      }
+    }
+  })]
+}

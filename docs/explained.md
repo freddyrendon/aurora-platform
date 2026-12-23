@@ -233,3 +233,23 @@ the database. The fix is to set the new password inside Postgres with
 **Question:** Why not commit an encrypted secret instead?
 *That works too (Sealed Secrets, SOPS), but someone has to create and rotate it.
 Here nothing needs to be known by a person.*
+
+## 12. Argo CD keeps the cluster equal to Git
+
+`argocd/apps/production.yaml` says: the chart in this repo, with the production
+values, belongs in the `aurora` namespace. Terraform creates one "root" app that
+installs whatever is in `argocd/apps/`. `scripts/argocd.sh` opens its web page.
+
+- **Sync:** apply what Git says. **Self-heal:** undo manual changes. **Prune:**
+  remove what was removed from Git.
+- Argo CD renders the chart itself, so `helm list` shows nothing. The history is
+  the Git history, and undoing a release is `git revert`.
+- The AppProject limits what the Aurora apps can touch: this repo, and only
+  Aurora's namespaces.
+
+**Break it:** `kubectl -n aurora scale deployment aurora --replicas=5`. Within
+seconds it is back to 2.
+
+**Question:** Someone fixes production by hand at 2 a.m. What happens?
+*It is undone within seconds. In an emergency, turn off automated sync first, and
+put the real fix in Git.*
