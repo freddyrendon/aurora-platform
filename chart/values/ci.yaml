@@ -3,3 +3,4 @@ hostname: aurora.localhost
 replicas: 2 # the same as production, so upgrades are tested the same way
 postgres: {storage: 256Mi}
 storage: {storage: 256Mi}
+generateSecrets: false

@@ -213,3 +213,23 @@ It notices and offers to add it back.
 **Question:** Why not install Aurora with Terraform too?
 *Terraform changes things only when someone runs it. Argo CD keeps watching, so
 a merge deploys itself and manual changes are put back.*
+
+## 11. Passwords nobody ever types
+
+`chart/templates/secrets.yaml` asks External Secrets for five random passwords,
+once per namespace. Git holds the instructions, never the values. Read the admin
+one with `scripts/admin-password.sh`.
+
+- **`refreshPolicy: CreatedOnce`** is the important line. The default makes new
+  passwords every hour, and Postgres would keep the old one.
+- With a cloud account, the same tool would copy secrets from AWS Secrets Manager
+  or Vault, and the rest of the chart would not change.
+
+**Break it, on a preview, not the main copy:** delete the `aurora` Secret. A new
+one appears with new passwords, and restarted copies of Aurora cannot log in to
+the database. The fix is to set the new password inside Postgres with
+`ALTER ROLE`.
+
+**Question:** Why not commit an encrypted secret instead?
+*That works too (Sealed Secrets, SOPS), but someone has to create and rotate it.
+Here nothing needs to be known by a person.*

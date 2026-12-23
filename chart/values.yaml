@@ -10,6 +10,9 @@ adminUsername: owner
 # The namespace needs a Secret with this name holding postgres-password,
 # secret-key, admin-password, s3-key and s3-secret
 secretName: aurora
+# Let External Secrets create it with random passwords. CI turns this off and
+# makes its own, because External Secrets is not installed there.
+generateSecrets: true
 
 gateway:
   name: web
