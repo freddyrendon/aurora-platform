@@ -309,3 +309,24 @@ including the namespace, and that takes the database volume with it.
 
 **Question:** Why is it dangerous to turn on `manageNamespace` in production?
 *Deleting the app, even by mistake, would delete the database.*
+
+## 16. Seeing trouble before visitors tell you
+
+`scripts/up.sh -var monitoring=true` adds Prometheus (collects numbers every 15
+seconds), Grafana (draws them) and one alert.
+
+- Request counts and times come from Traefik, so Aurora needed no changes.
+- **The alert is about visitors, not machines:** no copy of Aurora has been ready
+  for a minute. High memory alone is not a reason to wake anyone.
+- `or vector(0)` in the alert matters. If Aurora is deleted, its numbers disappear,
+  and an alert comparing nothing with 1 would stay silent.
+- Alertmanager, which sends alerts to people, is off. You see the alert in Prometheus.
+
+**It broke for real.** On a Mac with 8 GB for Docker and other projects running,
+turning this on used up all the memory, and every container on the machine crawled.
+The answer was a hard cap on the cluster (`scripts/memory.sh`), monitoring off by
+default, and testing it on GitHub's larger machines.
+
+**Question:** What would you alert on for a real site?
+*What users feel: errors, slowness, being down. Causes like CPU belong on the
+dashboard, for after the alert.*
