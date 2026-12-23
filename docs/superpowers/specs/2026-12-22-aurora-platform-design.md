@@ -1,6 +1,12 @@
 # Aurora on Kubernetes: design
 
-Date: 2026-12-22. Status: approved by Freddy 2026-12-22.
+Date: 2026-12-22. Status: approved by Freddy 2026-12-22, then built.
+
+> **What changed while building:** Claude wrote the infrastructure files too, at
+> Freddy's request. Migrating and seeding are steps in one Job. Previews need no
+> GitHub token, because the repo is public. The cluster is capped at 3.5 GB and
+> monitoring is off by default, because 8 GB for Docker is shared with other
+> projects.
 
 ## Intent
 
