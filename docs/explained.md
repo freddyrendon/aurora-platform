@@ -145,3 +145,31 @@ ignores names it does not know, and you still get two copies. Reading the output
 **Question:** `helm lint` passes. Is the chart right?
 *Not necessarily. Lint checks that it renders. `kubeconform` checks the result
 against the Kubernetes schemas. Only installing it proves it works.*
+
+## 8. Upgrades and rollbacks nobody notices
+
+```
+scripts/traffic.sh http://aurora.localhost:8080 \
+  helm upgrade aurora chart -n aurora -f chart/values/production.yaml \
+  --set image.tag=<sha> --wait --rollback-on-failure --timeout 100s
+```
+
+`scripts/traffic.sh` sends steady requests while a command runs and counts
+failures. Measured on 2026-12-22:
+
+| What was done | Requests | Failed |
+|---|---|---|
+| Upgrade to a new version | 684 | 0 |
+| Upgrade to an image that does not exist, then automatic rollback | 1781 | 0 |
+| Rollback to the first version | 673 | 0 |
+
+Three settings do this together: `maxUnavailable: 0` (start the new copy first),
+the readiness check (send it visitors only when it works), and the 5-second
+`preStop` (let the old copy finish).
+
+**Break it:** remove the `preStop` block and repeat an upgrade. A few requests may
+fail, because the old copy stops before traffic does. Try it a few times.
+
+**Question:** Does `helm rollback` undo a migration?
+*No. It restores the old Kubernetes objects, not the data. That is why Aurora's
+migrations only add things and why older versions accept a newer database.*
