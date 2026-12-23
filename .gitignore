@@ -1,0 +1,7 @@
+.superpowers/
+.terraform/
+*.tfstate*
+*.tfvars
+.env*
+kubeconfig*
+.DS_Store
