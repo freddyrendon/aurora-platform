@@ -42,3 +42,24 @@ there, because deleting a StatefulSet does not delete its disk.
 **Question:** What happens if you change `postgres-password` in the Secret later?
 *Nothing good. The password is only used to create the database, so Aurora gets
 the new one while Postgres still expects the old one.*
+
+## 3. Aurora itself
+
+`raw/30-aurora.yaml`: a Job that prepares the database, and two copies of Aurora.
+
+- **Job:** runs to completion once. This one waits for Postgres, updates the
+  tables, then adds starter content. Init containers run in order, so one Job
+  does all three and nothing can run early.
+- **Three health checks.** *Startup* gives it time to boot. *Liveness* failing
+  restarts the copy. *Readiness* failing only stops visitors being sent to it.
+- **Requests** reserve memory when choosing a machine. **Limits** are the most a
+  container may use before it is killed.
+- **preStop sleep:** traffic takes a moment to stop arriving, so a copy keeps
+  serving for 5 seconds before it shuts down.
+
+**Break it:** `kubectl scale statefulset postgres --replicas=0`. Both copies go
+`0/1` but do not restart. Scale back to 1 and they recover by themselves.
+
+**Question:** Why does liveness not check the database?
+*Then a database outage would restart every healthy copy of Aurora, over and
+over, and make recovery slower.*
