@@ -192,3 +192,24 @@ upgrade fails with `field is immutable`.
 **Question:** What does this not test?
 *Argo CD, External Secrets, the real disks, and the Mac's arm64 images. GitHub's
 machines are amd64.*
+
+## 10. One command for the whole platform
+
+`scripts/up.sh` runs Terraform, which creates the kind cluster and installs
+Traefik, External Secrets and Argo CD. `scripts/down.sh` deletes it all, data
+included.
+
+- **State** (`terraform.tfstate`) is Terraform's record of what it created. It
+  holds the cluster's keys, so it is ignored by Git. On a team it would live in
+  shared, locked storage.
+- **Plan:** compares the files, the state and reality, and shows what would change.
+- Terraform stops at Argo CD on purpose. Two tools managing the same object
+  undo each other's changes.
+- Versions live in `platform/versions.json`, so CI and Terraform use the same ones.
+
+**Break it:** `helm uninstall traefik -n traefik`, then `terraform -chdir=terraform plan`.
+It notices and offers to add it back.
+
+**Question:** Why not install Aurora with Terraform too?
+*Terraform changes things only when someone runs it. Argo CD keeps watching, so
+a merge deploys itself and manual changes are put back.*
