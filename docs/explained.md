@@ -253,3 +253,23 @@ seconds it is back to 2.
 **Question:** Someone fixes production by hand at 2 a.m. What happens?
 *It is undone within seconds. In an emergency, turn off automated sync first, and
 put the real fix in Git.*
+
+## 13. New versions deploy themselves
+
+`.github/workflows/update-image.yml` runs every 15 minutes. It finds the newest
+Aurora `main` commit whose own CI passed, runs this repo's upgrade test on it, and
+only then writes its SHA into `chart/values/production.yaml`. Argo CD deploys it.
+
+- It **pulls**. The team's repo holds no key to this one, unlike the 2023 setup,
+  where GitHub held an SSH key to the server.
+- Images are tagged by commit, never `latest`, so Git always says exactly what is
+  running.
+- **To roll back:** put the older tag back and set `hold: true` in the same commit.
+  Without the hold, the next run would bring the bad version straight back.
+
+**Break it:** set `hold: true`, run the workflow by hand
+(`gh workflow run update-image.yml`), and read its summary.
+
+**Question:** What stops a bad version reaching production?
+*Aurora's own tests, then an install and upgrade here, then the readiness check.
+If all three miss it, a one-line revert.*
