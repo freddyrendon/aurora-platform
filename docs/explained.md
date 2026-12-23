@@ -131,3 +131,17 @@ environments pulled out into values. `raw/` stays as the version to learn from.
 *Before-install hooks run before the rest of the chart exists, so there would be
 no database to migrate. After-install hooks can wait for Aurora to be ready,
 and Aurora is not ready until it is migrated.*
+
+## 7. One chart, three environments
+
+`chart/values.yaml` has the defaults. `chart/values/` has only what each
+environment changes: `production` (two copies), `ci` (small disks) and `preview`
+(one copy, less memory). `scripts/lint.sh` checks all three.
+
+**Break it:** put `replica: 3` in a values file. Helm says nothing, because it
+ignores names it does not know, and you still get two copies. Reading the output of
+`helm template` is the habit that catches this.
+
+**Question:** `helm lint` passes. Is the chart right?
+*Not necessarily. Lint checks that it renders. `kubeconform` checks the result
+against the Kubernetes schemas. Only installing it proves it works.*

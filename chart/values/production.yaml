@@ -1,0 +1,5 @@
+# "Production" is the main copy on this Mac. CI updates the tag.
+image:
+  tag: 15f7ce8700c38402b9d6ef19eaabfa5b31631d75
+replicas: 2
+hostname: aurora.localhost

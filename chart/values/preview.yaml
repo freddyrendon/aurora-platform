@@ -1,0 +1,12 @@
+# One per open Aurora PR. Argo CD passes image.tag and hostname.
+replicas: 1
+resources:
+  requests: {cpu: 25m, memory: 160Mi}
+  limits: {memory: 384Mi}
+postgres:
+  storage: 256Mi
+  resources:
+    requests: {cpu: 25m, memory: 64Mi}
+    limits: {memory: 256Mi}
+storage:
+  storage: 256Mi
