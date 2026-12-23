@@ -173,3 +173,22 @@ fail, because the old copy stops before traffic does. Try it a few times.
 **Question:** Does `helm rollback` undo a migration?
 *No. It restores the old Kubernetes objects, not the data. That is why Aurora's
 migrations only add things and why older versions accept a newer database.*
+
+## 9. CI that installs the real thing
+
+`.github/workflows/ci.yml` runs on every PR. One job lints. The other creates a
+new cluster, installs what is on `main`, uploads an image, upgrades to the PR's
+version under traffic, and checks that the image and the admin login survived.
+
+- Starting from `main` matters. A fresh install can work while the upgrade
+  everyone will actually do is broken.
+- On failure it prints pods, events and logs, because the cluster is gone
+  afterwards.
+
+**Break it:** in a branch, change a label inside `aurora.selector` in
+`chart/templates/_helpers.tpl`. Lint passes and a new install would work, but the
+upgrade fails with `field is immutable`.
+
+**Question:** What does this not test?
+*Argo CD, External Secrets, the real disks, and the Mac's arm64 images. GitHub's
+machines are amd64.*
