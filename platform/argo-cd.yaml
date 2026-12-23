@@ -1,0 +1,20 @@
+# Settings for the Argo CD Helm chart. One copy of each part, and only the parts used here.
+configs:
+  params:
+    # Ask Kubernetes what would change, so its own defaults do not look like changes
+    controller.diff.server.side: "true"
+  cm:
+    timeout.reconciliation: 60s # how often to look at Git
+    timeout.reconciliation.jitter: 10s
+dex: {enabled: false} # single sign-on
+notifications: {enabled: false}
+controller:
+  resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {memory: 768Mi}}
+server:
+  resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {memory: 256Mi}}
+repoServer:
+  resources: {requests: {cpu: 20m, memory: 96Mi}, limits: {memory: 512Mi}}
+applicationSet:
+  resources: {requests: {cpu: 10m, memory: 48Mi}, limits: {memory: 256Mi}}
+redis:
+  resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {memory: 128Mi}}
