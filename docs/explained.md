@@ -63,3 +63,26 @@ the new one while Postgres still expects the old one.*
 **Question:** Why does liveness not check the database?
 *Then a database outage would restart every healthy copy of Aurora, over and
 over, and make recovery slower.*
+
+## 4. Storage for uploaded images
+
+`raw/20-storage.yaml` runs [Versity S3 Gateway](https://github.com/versity/versitygw),
+which speaks the same language as Amazon S3 but keeps files on a local disk.
+
+| Option | Why or why not |
+|---|---|
+| **Versity S3 Gateway (picked)** | Small, one process, Apache licence, actively released. A bucket is a plain folder, so it is easy to look inside. |
+| MinIO | The usual answer, but its open-source repo is archived. |
+| Garage | Good, but needs a cluster layout and keys set up through its own commands. |
+| SeaweedFS | Good, but built for far bigger jobs, with several processes. |
+| RustFS | Promising and very new. |
+
+- **Recreate:** stop the old copy before starting the new one, because two must
+  not use the same disk. The cost is a few seconds without images.
+
+**Break it:** `kubectl scale deployment storage --replicas=0`, then upload an
+image as the admin. Aurora says the image could not be saved, and the rest of
+the site keeps working.
+
+**Question:** Why run an S3 server instead of saving files inside the Aurora pod?
+*A pod's files vanish with it, and two copies would each have different ones.*
